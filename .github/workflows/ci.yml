@@ -22,13 +22,14 @@ concurrency:
   # on old commits.
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
 env:
   MODIN_GITHUB_CI: true
 
 jobs:
   lint-mypy:
     name: lint (mypy)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v3
       - uses: ./.github/actions/python-only
@@ -37,7 +38,7 @@ jobs:
 
   lint-flake8:
     name: lint (flake8)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v3
       - uses: ./.github/actions/python-only
@@ -47,6 +48,18 @@ jobs:
       # NOTE: keep the flake8 command here in sync with the pre-commit hook in
       # /contributing/pre-commit
       - run: flake8 modin/ asv_bench/benchmarks scripts/doc_checker.py
+
+  lint-black-isort:
+    name: lint (black and isort)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v3
+      - uses: ./.github/actions/python-only
+      - run: pip install 'black>=24.1.0' 'isort>=5.12'
+      # NOTE: keep the black command here in sync with the pre-commit hook in
+      # /contributing/pre-commit
+      - run: black --check --diff modin/ asv_bench/benchmarks scripts/doc_checker.py
+      - run: isort . --check-only
 
   test-api-and-no-engine:
     name: Test API, headers and no-engine mode
@@ -350,7 +363,7 @@ jobs:
         run: sudo apt update && sudo apt install -y libhdf5-dev
       - name: Set up postgres
         # Locally, specifying port 2345:5432 works, but 2345:2345 and 5432:5432 do not. This solution is from
-        # https://stackoverflow.com/questions/36415654/cant-connect-docker-postgresql-9-3
+        # https://stackoverflow.com/questions/36415654/cant-connect-docker-postgresql/9-3
         run: |
           sudo docker pull postgres
           sudo docker run --name some-postgres -e POSTGRES_USER=sa -e POSTGRES_PASSWORD=Strong.Pwd-123 -e POSTGRES_DB=postgres -d -p 2345:5432 postgres
